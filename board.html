@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studs Leaderboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --deep: #071c24; --sea: #0d2f3a; --foam: #eaf3f4; --muted: #a9c5cb;
+    --lagoon: #1f8a97; --gold: #f5b800; --gold-deep: #b98500; --red: #d6322a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+    color: var(--foam); background: var(--deep); min-height: 100vh;
+    padding: 24px 14px 40px;
+  }
+  #board { max-width: 760px; margin: 0 auto; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 4px 14px; }
+  h1 { margin: 0; font-size: 30px; font-weight: 700; }
+  .sub { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+  .updated { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .cols, .row {
+    display: grid; grid-template-columns: 30px 1fr 118px 118px 118px; align-items: center; column-gap: 10px;
+  }
+  .cols { padding: 0 14px 6px 10px; color: var(--muted); font-size: 13px; }
+  .cols .r, .row .r { text-align: right; }
+  #rows { display: flex; flex-direction: column; gap: 7px; }
+  .row {
+    position: relative; min-height: 50px; padding: 6px 14px 6px 10px; border-radius: 10px;
+    overflow: hidden; background: var(--sea);
+  }
+  .bar { position: absolute; inset: 0 auto 0 0; background: var(--lagoon); opacity: .5; transition: width .8s ease; }
+  .row.lead .bar { background: var(--gold); opacity: .42; }
+  .row > :not(.bar) { position: relative; }
+  .rank {
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--gold); box-shadow: inset 0 -3px 0 var(--gold-deep);
+    font-size: 14px; font-weight: 700; color: #3a2b00;
+  }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .nm { font-size: 19px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live {
+    flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
+    border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .5px;
+  }
+  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .t { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .g { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .msg { padding: 28px 8px; text-align: center; color: var(--muted); }
+  .note { margin: 14px 4px 0; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 560px) {
+    .cols, .row { grid-template-columns: 30px 1fr 100px; }
+    .c-start, .c-now, .t { display: none; }
+    h1 { font-size: 24px; }
+  }
+
+  /* Overlay mode (?mode=overlay): transparent, compact, for OBS browser sources */
+  body.overlay { background: transparent; min-height: 0; padding: 10px; width: 420px; }
+  body.overlay #board { max-width: none; padding: 12px 12px 8px; border-radius: 14px; background: rgba(9, 36, 46, var(--bgop, .7)); }
+  body.overlay h1 { font-size: 22px; }
+  body.overlay .sub, body.overlay .updated, body.overlay .cols, body.overlay .note { display: none; }
+  body.overlay .cols, body.overlay .row { grid-template-columns: 30px 1fr 100px; }
+  body.overlay .c-start, body.overlay .c-now, body.overlay .t { display: none; }
+  body.overlay.totals .row { grid-template-columns: 30px 1fr 100px 100px 100px; }
+  body.overlay.totals .t { display: block; }
+  body.overlay .row { min-height: 42px; background: rgba(255,255,255,.07); }
+  body.overlay .nm { font-size: 18px; }
+  body.overlay .g { font-size: 20px; }
+  @media (prefers-reduced-motion: reduce) { .live::before { animation: none; } .bar { transition: none; } }
+</style>
+</head>
+<body>
+<main id="board">
+  <header>
+    <div><h1 id="title">Studs Leaderboard</h1><p class="sub">LEGO Pirates of the Caribbean</p></div>
+    <div class="updated" id="updated"></div>
+  </header>
+  <div class="cols">
+    <span>#</span><span>Streamer</span>
+    <span class="r c-start">Start</span><span class="r c-now">Current</span><span class="r">Gained</span>
+  </div>
+  <div id="rows"><div class="msg">Loading…</div></div>
+  <p class="note">Scores are entered by hand, so they can be a few minutes behind.</p>
+</main>
+<script>
+// ---- core ----
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); cell = ""; rows.push(row); row = [];
+    } else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function toNum(v) {
+  const n = parseInt(String(v == null ? "" : v).replace(/[^0-9]/g, ""), 10);
+  return isNaN(n) ? null : n;
+}
+function isLive(v) { return /^(y|yes|true|1|live)$/i.test(String(v == null ? "" : v).trim()); }
+function toEntries(rows) {
+  // Columns: Name, Start, End (or current), Live
+  return rows.slice(1).map(r => {
+    const name = String(r[0] || "").trim();
+    const start = toNum(r[1]);
+    const end = toNum(r[2]);
+    const now = end === null ? start : end;
+    const gained = start === null || now === null ? 0 : Math.max(0, now - start);
+    return { name, start, now, gained, live: isLive(r[3]) };
+  }).filter(e => e.name)
+    .sort((a, b) => b.gained - a.gained || a.name.localeCompare(b.name));
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function fmt(n) { return n === null || n === undefined ? "–" : Number(n).toLocaleString("en-US"); }
+// ---- end core ----
+
+  // Paste your published Google Sheet (CSV) link between the quotes once, and the page address stays short.
+  const DEFAULT_SHEET = "";
+
+  // Page options:  ?sheet=<csv link>  &mode=overlay  &totals=1  &top=7  &bg=70  &title=Name  &refresh=30
+  const q = new URLSearchParams(location.search);
+  const sheet = q.get("sheet") || DEFAULT_SHEET;
+  const overlay = q.get("mode") === "overlay";
+  const maxRows = parseInt(q.get("top") || "10", 10);
+  const refresh = Math.max(10, parseInt(q.get("refresh") || "30", 10));
+  if (overlay) {
+    document.body.classList.add("overlay");
+    if (q.get("totals") === "1") document.body.classList.add("totals");
+    const bg = parseInt(q.get("bg") || "70", 10);
+    document.documentElement.style.setProperty("--bgop", (isNaN(bg) ? 70 : bg) / 100);
+  }
+  if (q.get("title")) document.getElementById("title").textContent = q.get("title");
+  const rowsEl = document.getElementById("rows");
+  let have = false;
+
+  function render(list) {
+    if (!list.length) { rowsEl.innerHTML = '<div class="msg">No streamers on the sheet yet</div>'; return; }
+    const shown = list.slice(0, maxRows);
+    const max = Math.max(shown[0].gained, 1);
+    rowsEl.innerHTML = shown.map((e, i) =>
+      '<div class="row' + (i === 0 && e.gained > 0 ? " lead" : "") + '">' +
+      '<div class="bar" style="width:' + (e.gained / max * 100) + '%"></div>' +
+      '<span class="rank">' + (i + 1) + "</span>" +
+      '<div class="who"><span class="nm">' + esc(e.name) + "</span>" + (e.live ? '<span class="live">LIVE</span>' : "") + "</div>" +
+      '<span class="t r">' + fmt(e.start) + "</span>" +
+      '<span class="t r">' + fmt(e.now) + "</span>" +
+      '<span class="g r">' + fmt(e.gained) + "</span></div>"
+    ).join("");
+  }
+
+  async function load() {
+    if (!sheet) { rowsEl.innerHTML = '<div class="msg">No sheet link set yet</div>'; return; }
+    try {
+      const res = await fetch(sheet + (sheet.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      render(toEntries(parseCSV(await res.text())));
+      have = true;
+      document.getElementById("updated").textContent =
+        "Checked " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    } catch (e) {
+      if (!have) rowsEl.innerHTML = '<div class="msg">Can\'t reach the scores right now. Try again in a moment.</div>';
+    }
+  }
+  load();
+  setInterval(load, refresh * 1000);
+</script>
+</body>
+</html>
