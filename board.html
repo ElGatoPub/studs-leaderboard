@@ -7,21 +7,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
+  /* Colors are set from the COLORS block in the script below; these are the green defaults. */
   :root {
-    --deep: #071c24; --sea: #0d2f3a; --foam: #eaf3f4; --muted: #a9c5cb;
-    --lagoon: #1f8a97; --gold: #f5b800; --gold-deep: #b98500; --red: #d6322a;
+    --panel: #07170e; --panel-rgb: 7, 23, 14; --text: #ecf8ef; --muted: rgba(236, 248, 239, .72);
+    --bar: #2f9e57; --accent: #7ed957; --accent-shadow: #4f8d38; --on-accent: #101010;
+    --live: #d6322a; --on-live: #ffffff; --row: rgba(255, 255, 255, .07);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body {
     font-family: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
-    color: var(--foam); background: var(--deep); min-height: 100vh;
+    color: var(--text); background: var(--panel); min-height: 100vh;
     padding: 24px 14px 40px;
   }
   #board { max-width: 760px; margin: 0 auto; }
   header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 0 4px 14px; }
   h1 { margin: 0; font-size: 30px; font-weight: 700; }
   .sub { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+  .sub:empty { display: none; }
   .updated { color: var(--muted); font-size: 13px; white-space: nowrap; }
   .cols, .row {
     display: grid; grid-template-columns: 30px 1fr 118px 118px 118px; align-items: center; column-gap: 10px;
@@ -31,23 +34,23 @@
   #rows { display: flex; flex-direction: column; gap: 7px; }
   .row {
     position: relative; min-height: 50px; padding: 6px 14px 6px 10px; border-radius: 10px;
-    overflow: hidden; background: var(--sea);
+    overflow: hidden; background: var(--row);
   }
-  .bar { position: absolute; inset: 0 auto 0 0; background: var(--lagoon); opacity: .5; transition: width .8s ease; }
-  .row.lead .bar { background: var(--gold); opacity: .42; }
+  .bar { position: absolute; inset: 0 auto 0 0; background: var(--bar); opacity: .55; transition: width .8s ease; }
+  .row.lead .bar { background: var(--accent); opacity: .45; }
   .row > :not(.bar) { position: relative; }
   .rank {
     width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--gold); box-shadow: inset 0 -3px 0 var(--gold-deep);
-    font-size: 14px; font-weight: 700; color: #3a2b00;
+    background: var(--accent); box-shadow: inset 0 -3px 0 var(--accent-shadow);
+    font-size: 14px; font-weight: 700; color: var(--on-accent);
   }
   .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .nm { font-size: 19px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .live {
     flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
-    border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .5px;
+    border-radius: 999px; background: var(--live); color: var(--on-live); font-size: 12px; font-weight: 700; letter-spacing: .5px;
   }
-  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: pulse 1.4s ease-in-out infinite; }
+  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--on-live); animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .25; } }
   .t { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .g { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -62,14 +65,18 @@
 
   /* Overlay mode (?mode=overlay): transparent, compact, for OBS browser sources */
   body.overlay { background: transparent; min-height: 0; padding: 10px; width: 420px; }
-  body.overlay #board { max-width: none; padding: 12px 12px 8px; border-radius: 14px; background: rgba(9, 36, 46, var(--bgop, .7)); }
+  body.overlay #board { max-width: none; padding: 12px 12px 8px; border-radius: 14px; background: rgba(var(--panel-rgb), var(--bgop, .7)); }
+  body.overlay header { margin-bottom: 10px; }
   body.overlay h1 { font-size: 22px; }
-  body.overlay .sub, body.overlay .updated, body.overlay .cols, body.overlay .note { display: none; }
+  body.overlay .sub { font-size: 13px; }
+  body.overlay .updated, body.overlay .note { display: none; }
   body.overlay .cols, body.overlay .row { grid-template-columns: 30px 1fr 100px; }
   body.overlay .c-start, body.overlay .c-now, body.overlay .t { display: none; }
-  body.overlay.totals .row { grid-template-columns: 30px 1fr 100px 100px 100px; }
+  body.overlay.totals { width: 560px; }
+  body.overlay.totals .cols, body.overlay.totals .row { grid-template-columns: 30px 1fr 96px 96px 96px; }
+  body.overlay.totals .c-start, body.overlay.totals .c-now { display: block; }
   body.overlay.totals .t { display: block; }
-  body.overlay .row { min-height: 42px; background: rgba(255,255,255,.07); }
+  body.overlay .row { min-height: 42px; }
   body.overlay .nm { font-size: 18px; }
   body.overlay .g { font-size: 20px; }
   @media (prefers-reduced-motion: reduce) { .live::before { animation: none; } .bar { transition: none; } }
@@ -78,7 +85,7 @@
 <body>
 <main id="board">
   <header>
-    <div><h1 id="title">Studs Leaderboard</h1><p class="sub">LEGO Pirates of the Caribbean</p></div>
+    <div><h1 id="title">Studs Leaderboard</h1><p class="sub" id="sub">LEGO Pirates of the Caribbean</p></div>
     <div class="updated" id="updated"></div>
   </header>
   <div class="cols">
@@ -133,12 +140,51 @@ function fmt(n) { return n === null || n === undefined ? "–" : Number(n).toLoc
   // Paste your published Google Sheet (CSV) link between the quotes once, and the page address stays short.
   const DEFAULT_SHEET = "";
 
-  // Page options:  ?sheet=<csv link>  &mode=overlay  &totals=1  &top=7  &bg=70  &title=Name  &refresh=30
+  // ===== COLORS: replace these hex codes with your own (keep the quotes) =====
+  const COLORS = {
+    panel:  "#07170e",   // background panel
+    bar:    "#2f9e57",   // score bars
+    accent: "#7ed957",   // rank studs and the leader's highlight
+    text:   "#ecf8ef",   // text
+    live:   "#d6322a"    // LIVE badge
+  };
+  // You can also override any color in the page address, without the #, e.g. &accent=7ed957&bar=2f9e57
+
+  // Page options:  ?sheet=<csv link>  &mode=overlay  &totals=1  &top=7  &bg=70  &title=Name  &sub=Text  &refresh=30
   const q = new URLSearchParams(location.search);
-  const sheet = q.get("sheet") || DEFAULT_SHEET;
+  const clean = s => String(s || "").replace(/^[\s"']+|[\s"']+$/g, "");
+  const sheet = clean(q.get("sheet") || DEFAULT_SHEET);
   const overlay = q.get("mode") === "overlay";
   const maxRows = parseInt(q.get("top") || "10", 10);
   const refresh = Math.max(10, parseInt(q.get("refresh") || "30", 10));
+
+  function cleanHex(v) {
+    v = String(v || "").trim().replace(/^#/, "");
+    if (/^[0-9a-f]{3}$/i.test(v)) v = v.split("").map(c => c + c).join("");
+    return /^[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
+  }
+  const rgb = h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16));
+  const toHex = a => "#" + a.map(n => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, "0")).join("");
+  function readableOn(h) {   // black or white, whichever is easier to read on this color
+    const [r, g, b] = rgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+    return .2126 * r + .7152 * g + .0722 * b > .179 ? "#101010" : "#ffffff";
+  }
+  (function applyTheme() {
+    const T = {};
+    for (const k in COLORS) T[k] = cleanHex(q.get(k)) || cleanHex(COLORS[k]);
+    const s = document.documentElement.style;
+    s.setProperty("--panel", "#" + T.panel);
+    s.setProperty("--panel-rgb", rgb(T.panel).join(", "));
+    s.setProperty("--text", "#" + T.text);
+    s.setProperty("--muted", "rgba(" + rgb(T.text).join(", ") + ", .72)");
+    s.setProperty("--bar", "#" + T.bar);
+    s.setProperty("--accent", "#" + T.accent);
+    s.setProperty("--accent-shadow", toHex(rgb(T.accent).map(v => v * .65)));
+    s.setProperty("--on-accent", readableOn(T.accent));
+    s.setProperty("--live", "#" + T.live);
+    s.setProperty("--on-live", readableOn(T.live));
+  })();
+
   if (overlay) {
     document.body.classList.add("overlay");
     if (q.get("totals") === "1") document.body.classList.add("totals");
@@ -146,8 +192,20 @@ function fmt(n) { return n === null || n === undefined ? "–" : Number(n).toLoc
     document.documentElement.style.setProperty("--bgop", (isNaN(bg) ? 70 : bg) / 100);
   }
   if (q.get("title")) document.getElementById("title").textContent = q.get("title");
+  if (q.has("sub")) document.getElementById("sub").textContent = q.get("sub");   // &sub= (empty) hides it
   const rowsEl = document.getElementById("rows");
   let have = false;
+
+  async function fetchText(url) {
+    const sep = url.includes("?") ? "&" : "?";
+    try {
+      const r = await fetch(url + sep + "t=" + Date.now(), { cache: "no-store" });
+      if (r.ok) return await r.text();
+    } catch (e) { /* try again below without the cache-buster */ }
+    const r2 = await fetch(url);
+    if (!r2.ok) throw new Error("HTTP " + r2.status);
+    return await r2.text();
+  }
 
   function render(list) {
     if (!list.length) { rowsEl.innerHTML = '<div class="msg">No streamers on the sheet yet</div>'; return; }
@@ -167,14 +225,12 @@ function fmt(n) { return n === null || n === undefined ? "–" : Number(n).toLoc
   async function load() {
     if (!sheet) { rowsEl.innerHTML = '<div class="msg">No sheet link set yet</div>'; return; }
     try {
-      const res = await fetch(sheet + (sheet.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      render(toEntries(parseCSV(await res.text())));
+      render(toEntries(parseCSV(await fetchText(sheet))));
       have = true;
       document.getElementById("updated").textContent =
         "Checked " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     } catch (e) {
-      if (!have) rowsEl.innerHTML = '<div class="msg">Can\'t reach the scores right now. Try again in a moment.</div>';
+      if (!have) rowsEl.innerHTML = '<div class="msg">Can\'t reach the scores right now (' + esc(e && e.message || e) + ')</div>';
     }
   }
   load();
