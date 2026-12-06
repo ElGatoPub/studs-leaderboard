@@ -74,7 +74,7 @@
   // Options in the page address: ?view=total|1|2  &top=7  &me=StreamerName
   const q = new URLSearchParams(location.search);
   const view = q.get("view") || "total";
-  const top = parseInt(q.get("top") || "7", 10);
+  const topN = parseInt(q.get("top") || "7", 10);
   const me = (q.get("me") || "").toLowerCase();
   const rowsEl = document.getElementById("rows");
   document.getElementById("view").textContent =
@@ -104,7 +104,7 @@
       .map(([name, days]) => ({ name, ...summarize(days, data.now) }))
       .filter(s => s.gained !== undefined)
       .sort((a, b) => b.gained - a.gained)
-      .slice(0, top);
+      .slice(0, topN);
 
     if (!list.length) return;
     const empty = rowsEl.querySelector(".empty");
