@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studs leaderboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sea: rgba(9, 36, 46, 0.86);
+    --foam: #eaf3f4;
+    --muted: #9fbcc2;
+    --lagoon: #1f8a97;
+    --gold: #f5b800;
+    --gold-deep: #b98500;
+    --live: #5be3a0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body {
+    font-family: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+    color: var(--foam);
+    padding: 12px;
+    width: 400px;
+  }
+  .board {
+    background: var(--sea);
+    border-radius: 14px;
+    padding: 14px 14px 10px;
+  }
+  header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 0 4px 10px;
+  }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: .2px; }
+  .view { color: var(--muted); font-size: 14px; font-weight: 500; }
+  #rows { display: flex; flex-direction: column; gap: 6px; }
+  .row {
+    position: relative; display: flex; align-items: center; gap: 10px;
+    height: 40px; padding: 0 12px 0 8px; border-radius: 8px; overflow: hidden;
+    background: rgba(255,255,255,.06);
+  }
+  .bar {
+    position: absolute; inset: 0 auto 0 0; width: 0;
+    background: var(--lagoon); opacity: .55;
+    transition: width .8s ease;
+  }
+  .row.lead .bar { background: var(--gold); opacity: .45; }
+  .row.me { outline: 2px solid var(--foam); }
+  .stud {
+    position: relative; flex: none; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--gold); box-shadow: inset 0 -3px 0 var(--gold-deep);
+    display: grid; place-items: center;
+    font-size: 13px; font-weight: 700; color: #3a2b00;
+  }
+  .name {
+    position: relative; flex: 1; min-width: 0; font-size: 18px; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .state { position: relative; font-size: 12px; color: var(--muted); }
+  .state.live { color: var(--live); }
+  .num { position: relative; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .empty { padding: 18px 8px; color: var(--muted); font-size: 16px; text-align: center; }
+  @media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+</style>
+</head>
+<body>
+<div class="board">
+  <header><h1>Studs</h1><span class="view" id="view"></span></header>
+  <div id="rows"><div class="empty">Waiting for streamers to start</div></div>
+</div>
+<script>
+  // Options in the page address: ?view=total|1|2  &top=7  &me=StreamerName
+  const q = new URLSearchParams(location.search);
+  const view = q.get("view") || "total";
+  const top = parseInt(q.get("top") || "7", 10);
+  const me = (q.get("me") || "").toLowerCase();
+  const rowsEl = document.getElementById("rows");
+  document.getElementById("view").textContent =
+    view === "1" ? "Day 1" : view === "2" ? "Day 2" : "Both days";
+  const els = {};
+
+  function summarize(days, now) {
+    const keys = view === "total" ? ["1", "2"] : [view];
+    let gained = 0, last = 0, done = true, any = false;
+    for (const k of keys) {
+      const d = days[k];
+      if (!d) continue;
+      any = true;
+      gained += d.gained;
+      last = Math.max(last, d.updated);
+      if (!d.done) done = false;
+    }
+    if (!any) return null;
+    return { gained, done, live: !done && now - last < 45 };
+  }
+
+  async function refresh() {
+    let data;
+    try { data = await (await fetch("scores", { cache: "no-store" })).json(); }
+    catch (e) { return; }  // keep showing the last scores if the server blips
+    const list = Object.entries(data.streamers)
+      .map(([name, days]) => ({ name, ...summarize(days, data.now) }))
+      .filter(s => s.gained !== undefined)
+      .sort((a, b) => b.gained - a.gained)
+      .slice(0, top);
+
+    if (!list.length) return;
+    const empty = rowsEl.querySelector(".empty");
+    if (empty) empty.remove();
+
+    const max = Math.max(list[0].gained, 1);
+    const seen = new Set();
+    list.forEach((s, i) => {
+      seen.add(s.name);
+      let el = els[s.name];
+      if (!el) {
+        el = els[s.name] = document.createElement("div");
+        el.className = "row";
+        el.innerHTML = '<div class="bar"></div><div class="stud"></div>' +
+          '<div class="name"></div><div class="state"></div><div class="num"></div>';
+        el.querySelector(".name").textContent = s.name;
+        rowsEl.appendChild(el);
+      }
+      el.style.order = i;
+      el.classList.toggle("lead", i === 0 && s.gained > 0);
+      el.classList.toggle("me", s.name.toLowerCase() === me);
+      el.querySelector(".bar").style.width = (s.gained / max * 100) + "%";
+      el.querySelector(".stud").textContent = i + 1;
+      el.querySelector(".num").textContent = s.gained.toLocaleString();
+      const st = el.querySelector(".state");
+      st.textContent = s.done ? "final" : s.live ? "live" : "";
+      st.className = "state" + (s.live ? " live" : "");
+    });
+    for (const n in els) if (!seen.has(n)) { els[n].remove(); delete els[n]; }
+  }
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>
