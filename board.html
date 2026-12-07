@@ -10,8 +10,8 @@
   /* Colors are set from the COLORS block in the script below; these are the green defaults. */
   :root {
     --panel: #07170e; --panel-rgb: 7, 23, 14; --text: #ecf8ef; --muted: rgba(236, 248, 239, .72);
-    --bar: #2f9e57; --accent: #7ed957; --accent-shadow: #4f8d38; --on-accent: #101010;
-    --live: #d6322a; --on-live: #ffffff; --row: rgba(255, 255, 255, .07);
+    --bar: #32f703; --accent: #00f1c2; --accent-shadow: #00927e; --on-accent: #101010;
+    --live: #eeaa2c; --on-live: #101010; --row: rgba(255, 255, 255, .07);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -47,11 +47,17 @@
   .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .nm { font-size: 19px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .live {
-    flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
+    position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
     border-radius: 999px; background: var(--live); color: var(--on-live); font-size: 12px; font-weight: 700; letter-spacing: .5px;
   }
-  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--on-live); animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .25; } }
+  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--on-live); animation: pulse 1.2s ease-in-out infinite; }
+  .live::after {
+    content: ""; position: absolute; inset: 0; border-radius: 999px; pointer-events: none;
+    border: 2px solid var(--live); animation: ring 1.8s ease-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .3; transform: scale(.65); } }
+  @keyframes ring { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.4, 1.75); opacity: 0; } }
+  .nm, .g, .t { text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
   .t { font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .g { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .msg { padding: 28px 8px; text-align: center; color: var(--muted); }
@@ -79,7 +85,7 @@
   body.overlay .row { min-height: 42px; }
   body.overlay .nm { font-size: 18px; }
   body.overlay .g { font-size: 20px; }
-  @media (prefers-reduced-motion: reduce) { .live::before { animation: none; } .bar { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .live::before, .live::after { animation: none; } .live::after { display: none; } .bar { transition: none; } }
 </style>
 </head>
 <body>
@@ -138,22 +144,32 @@ function fmt(n) { return n === null || n === undefined ? "–" : Number(n).toLoc
 // ---- end core ----
 
   // Paste your published Google Sheet (CSV) link between the quotes once, and the page address stays short.
-  const DEFAULT_SHEET = "";
+  const DEFAULT_SHEET = "https://docs.google.com/spreadsheets/d/1n_Vwfz8OwhKH__nc-OdHKJKjMXqwwlPlY149NWJGks0/edit?usp=sharing";
 
   // ===== COLORS: replace these hex codes with your own (keep the quotes) =====
   const COLORS = {
     panel:  "#07170e",   // background panel
-    bar:    "#2f9e57",   // score bars
-    accent: "#7ed957",   // rank studs and the leader's highlight
+    bar:    "#32f703",   // score bars
+    accent: "#00f1c2",   // rank studs and the leader's highlight
     text:   "#ecf8ef",   // text
-    live:   "#d6322a"    // LIVE badge
+    live:   "#eeaa2c"    // LIVE badge
   };
   // You can also override any color in the page address, without the #, e.g. &accent=7ed957&bar=2f9e57
 
   // Page options:  ?sheet=<csv link>  &mode=overlay  &totals=1  &top=7  &bg=70  &title=Name  &sub=Text  &refresh=30
   const q = new URLSearchParams(location.search);
   const clean = s => String(s || "").replace(/^[\s"']+|[\s"']+$/g, "");
-  const sheet = clean(q.get("sheet") || DEFAULT_SHEET);
+  // Accepts either a "Publish to web" CSV link, or the normal address of a sheet that is shared as
+  // "Anyone with the link can view". The second kind is read live and is usually much fresher.
+  function toFetchUrl(u) {
+    const m = u.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+    if (m && !/\/spreadsheets\/d\/e\//.test(u)) {
+      const gid = (u.match(/[#&?]gid=(\d+)/) || [])[1];
+      return "https://docs.google.com/spreadsheets/d/" + m[1] + "/gviz/tq?tqx=out:csv&headers=1" + (gid ? "&gid=" + gid : "");
+    }
+    return u;
+  }
+  const sheet = toFetchUrl(clean(q.get("sheet") || DEFAULT_SHEET));
   const overlay = q.get("mode") === "overlay";
   const maxRows = parseInt(q.get("top") || "10", 10);
   const refresh = Math.max(10, parseInt(q.get("refresh") || "30", 10));
